@@ -5,7 +5,8 @@
 <!-- Top Header Bar (Compact) -->
 <section class="top-header">
   <div class="header-greeting">
-    <h1>Selamat Datang,</h1>
+    {% set nama = session.user.username if session.user else '' %}
+    <h1>Selamat Datang, {{ nama[:1]|upper }}{{ nama[1:] }}</h1>
     <p>Pantau kualitas jamur kancing secara real-time dari database.</p>
   </div>
 
@@ -161,11 +162,30 @@
   <div class="glass-card-subtle chart-box-compact">
     <div class="card-title-row">
       <h3>Tren Hasil Grading</h3>
-      <select class="ios-select" id="trendRangeSelect">
-        <option value="7">7 Hari Terakhir</option>
-        <option value="14">14 Hari Terakhir</option>
-        <option value="month">Bulan Ini</option>
-      </select>
+      <div class="custom-glass-dropdown" id="trendRangeDropdown" data-value="7">
+        <button class="custom-dropdown-btn" id="trendRangeBtn" type="button" aria-haspopup="listbox"
+          aria-expanded="false" aria-label="Pilih rentang tren">
+          <span id="trendRangeLabel">7 Hari Terakhir</span>
+          <svg class="custom-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="custom-dropdown-menu" role="listbox" aria-label="Rentang tren grading">
+          <button class="custom-dropdown-item active" type="button" role="option" aria-selected="true"
+            data-value="7" data-label="7 Hari Terakhir">
+            7 Hari Terakhir
+          </button>
+          <button class="custom-dropdown-item" type="button" role="option" aria-selected="false"
+            data-value="14" data-label="14 Hari Terakhir">
+            14 Hari Terakhir
+          </button>
+          <button class="custom-dropdown-item" type="button" role="option" aria-selected="false"
+            data-value="month" data-label="Bulan Ini">
+            Bulan Ini
+          </button>
+        </div>
+      </div>
     </div>
     <div class="chart-wrapper">
       <canvas id="trendChart"></canvas>
@@ -264,5 +284,5 @@
 <script>
   window.SERVER_STATS = {{ stats|tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}?v=40.1"></script>
 {% endblock %}

@@ -1,5 +1,6 @@
 import os
 import io
+import secrets
 from datetime import datetime, timezone, timedelta
 from flask import Flask, render_template, jsonify, request, Response
 from endpoint.model import (
@@ -16,6 +17,7 @@ from services.rekomendasi import (
     generate_recommendation,
     get_session_counts,
 )
+from services.auth import auth
 from mqtt_bridge import start_mqtt, data_terbaru
 start_mqtt()
 from export_riwayat import build_excel_riwayat, OPENPYXL_AVAILABLE as RIWAYAT_EXCEL_OK
@@ -32,12 +34,16 @@ except ImportError:
     OPENPYXL_AVAILABLE = False
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'mushroom-grading-secret-key-2026')
+# Tanpa SECRET_KEY di .env dipakai kunci acak (harus login ulang setiap server restart)
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY') or secrets.token_hex(32)
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=7)
 app.config['MODEL_API_URL'] = os.getenv(
     'MODEL_API_URL',
     'http://127.0.0.1:5001/predict'
 )
 app.register_blueprint(model_api)
+app.register_blueprint(auth)
 
 
 def get_active_session():

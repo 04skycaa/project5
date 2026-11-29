@@ -252,6 +252,45 @@
     font-weight: 700;
   }
 
+  /* Kalender rentang tanggal (pengganti popup bawaan browser) */
+  .laporan-filter-bar { position: relative; z-index: 200; }
+  .lapcal { position: relative; display: inline-block; }
+  button.lapcal-trigger { font-family: inherit; cursor: pointer; padding-top: 8px; padding-bottom: 8px; }
+  button.lapcal-trigger:hover, button.lapcal-trigger[aria-expanded="true"] { border-color: rgba(45, 106, 79, 0.55); }
+  .lapcal-pop { position: absolute; top: calc(100% + 10px); left: 0; z-index: 300; width: min(312px, calc(100vw - 40px)); padding: 16px; border-radius: 22px; background: linear-gradient(145deg, rgba(255, 255, 255, 0.99) 0%, rgba(252, 245, 235, 0.98) 100%); border: 1.2px solid #FFFFFF; box-shadow: 0 22px 48px -8px rgba(140, 100, 60, 0.28), 0 4px 14px rgba(140, 100, 60, 0.08), inset 0 1.5px 1.5px #FFFFFF; animation: lapcalIn 0.2s ease; }
+  .lapcal-pop[hidden] { display: none; }
+  @keyframes lapcalIn { from { opacity: 0; transform: translateY(-6px) scale(0.97); } to { opacity: 1; transform: none; } }
+  .lapcal-pop button { font-family: inherit; cursor: pointer; }
+  .lapcal-pop button:focus-visible { outline: 2px solid #2D6A4F; outline-offset: 1px; }
+  .lapcal-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .lapcal-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 12px; border-radius: 14px; border: 1.5px solid rgba(214, 195, 177, 0.55); background: #FFFFFF; color: #1E293B; transition: all 0.18s ease; }
+  .lapcal-chip small { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #A08872; }
+  .lapcal-chip strong { font-size: 12.5px; font-weight: 800; }
+  .lapcal-chip.active { border-color: #2D6A4F; background: rgba(45, 106, 79, 0.08); }
+  .lapcal-chip.active small { color: #2D6A4F; }
+  .lapcal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .lapcal-head > div { display: flex; gap: 4px; }
+  .lapcal-title { font-size: 13px; font-weight: 800; color: #2C1E12; letter-spacing: -0.02em; }
+  .lapcal-nav { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(214, 195, 177, 0.6); background: #FFFFFF; color: #2D6A4F; font-size: 15px; font-weight: 800; line-height: 1; transition: all 0.18s ease; }
+  .lapcal-nav:hover { background: #2D6A4F; border-color: #2D6A4F; color: #FFFFFF; }
+  .lapcal-week, .lapcal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; }
+  .lapcal-week span { text-align: center; font-size: 10px; font-weight: 800; color: #A08872; text-transform: uppercase; padding: 4px 0; }
+  .lapcal-day { position: relative; height: 34px; border: 1.5px solid transparent; border-radius: 11px; background: transparent; font-size: 12px; font-weight: 700; color: #1E293B; transition: background 0.12s ease; }
+  .lapcal-day:hover { background: rgba(235, 207, 177, 0.45); }
+  .lapcal-day.other { color: #C3B5A8; }
+  .lapcal-day.today { border-color: #2D6A4F; color: #1B4332; }
+  .lapcal-day.has-data::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #34C759; }
+  .lapcal-day.in-range { border-radius: 0; border-color: transparent; background: rgba(45, 106, 79, 0.13); color: #1B4332; }
+  .lapcal-day.preview { background: rgba(45, 106, 79, 0.24); color: #1B4332; }
+  .lapcal-day.selected { background: linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%); border-color: transparent; color: #FFFFFF; box-shadow: 0 4px 12px rgba(45, 106, 79, 0.32); }
+  .lapcal-day.selected::after { background: #FFFFFF; }
+  .lapcal-hint { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; font-size: 10.5px; font-weight: 700; color: #8A7461; }
+  .lapcal-legend::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #34C759; vertical-align: middle; }
+  .lapcal-foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 11px; border-top: 1px solid rgba(214, 195, 177, 0.5); }
+  .lapcal-action { border: none; border-radius: 9999px; padding: 7px 16px; font-size: 11.5px; font-weight: 800; background: rgba(235, 207, 177, 0.40); color: #5C4735; }
+  .lapcal-action.primary { background: linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%); color: #FFFFFF; }
+  .lapcal-action:disabled { opacity: 0.45; cursor: not-allowed; }
+
   /* 4 Grade Box Grid (Kotak Mesin Grading) */
   .section-label-row {
     display: flex;
@@ -1056,20 +1095,52 @@
 
   <div class="filter-divider"></div>
 
-  <!-- Custom Date Range Picker -->
-  <div class="date-range-wrap" id="dateRangeWrap">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-      style="flex-shrink:0;color:#64748B;">
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-    <input type="date" id="dariInput" class="date-glass" value="{{ dari }}" onchange="onCustomDateChange()"
-      title="Tanggal Awal">
-    <span class="date-range-sep">s/d</span>
-    <input type="date" id="sampaiInput" class="date-glass" value="{{ sampai }}" onchange="onCustomDateChange()"
-      title="Tanggal Akhir">
+  <!-- Custom Date Range Picker (kalender kustom) -->
+  <div class="lapcal" id="lapCal">
+    <button type="button" class="date-range-wrap lapcal-trigger" id="dateRangeWrap" title="Pilih rentang tanggal"
+      aria-haspopup="dialog" aria-expanded="false">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+        style="flex-shrink:0;color:#2D6A4F;">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+        <line x1="16" y1="2" x2="16" y2="6" />
+        <line x1="8" y1="2" x2="8" y2="6" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+      </svg>
+      <span id="lapCalDari">Tanggal awal</span>
+      <span class="date-range-sep">s/d</span>
+      <span id="lapCalSampai">Tanggal akhir</span>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+        style="flex-shrink:0;color:#94A3B8;">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </button>
+    <input type="hidden" id="dariInput" value="{{ dari }}">
+    <input type="hidden" id="sampaiInput" value="{{ sampai }}">
+
+    <div class="lapcal-pop" id="lapCalPop" role="dialog" aria-label="Pilih rentang tanggal" hidden>
+      <div class="lapcal-chips">
+        <button type="button" class="lapcal-chip" data-target="start"><small>Dari</small><strong id="lapCalChipStart">—</strong></button>
+        <button type="button" class="lapcal-chip" data-target="end"><small>Sampai</small><strong id="lapCalChipEnd">—</strong></button>
+      </div>
+      <div class="lapcal-head">
+        <div>
+          <button type="button" class="lapcal-nav" data-step="-12" aria-label="Tahun sebelumnya">«</button>
+          <button type="button" class="lapcal-nav" data-step="-1" aria-label="Bulan sebelumnya">‹</button>
+        </div>
+        <span class="lapcal-title" id="lapCalTitle" aria-live="polite"></span>
+        <div>
+          <button type="button" class="lapcal-nav" data-step="1" aria-label="Bulan berikutnya">›</button>
+          <button type="button" class="lapcal-nav" data-step="12" aria-label="Tahun berikutnya">»</button>
+        </div>
+      </div>
+      <div class="lapcal-week"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
+      <div class="lapcal-grid" id="lapCalGrid"></div>
+      <div class="lapcal-hint"><span id="lapCalHint" aria-live="polite"></span><span class="lapcal-legend">ada data</span></div>
+      <div class="lapcal-foot">
+        <button type="button" class="lapcal-action" data-action="reset">Reset</button>
+        <button type="button" class="lapcal-action primary" data-action="apply" id="lapCalApply">Terapkan</button>
+      </div>
+    </div>
   </div>
 
   <!-- Clear / Reset Filter Button -->
@@ -1488,6 +1559,7 @@
     const sampaiEl = document.getElementById('sampaiInput');
     if (dariEl) dariEl.value = dari;
     if (sampaiEl) sampaiEl.value = sampai;
+    if (window.lapCalSync) window.lapCalSync();
 
     _currentDari = dari;
     _currentSampai = sampai;
@@ -2019,5 +2091,190 @@
     const sampai = document.getElementById('sampaiInput')?.value || '';
     window.location.href = `/api/export-csv?dari=${encodeURIComponent(dari)}&sampai=${encodeURIComponent(sampai)}`;
   }
+</script>
+
+<script>
+  // Kalender rentang tanggal: nilai tetap disimpan di #dariInput dan #sampaiInput (YYYY-MM-DD)
+  (function () {
+    const root = document.getElementById('lapCal');
+    if (!root) return;
+    const byId = id => document.getElementById(id);
+    const trigger = byId('dateRangeWrap');
+    const dariInput = byId('dariInput');
+    const sampaiInput = byId('sampaiInput');
+    const pop = byId('lapCalPop');
+    const grid = byId('lapCalGrid');
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const pad = n => String(n).padStart(2, '0');
+    const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toDate = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+    const short = key => { const d = toDate(key); return `${d.getDate()} ${months[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`; };
+
+    let view = new Date();
+    let start = '';
+    let end = '';
+    let target = 'start';
+    let dataDays = new Set();
+
+    // Label tombol mengikuti nilai filter yang sedang aktif
+    function sync() {
+      byId('lapCalDari').textContent = dariInput.value ? short(dariInput.value) : 'Tanggal awal';
+      byId('lapCalSampai').textContent = sampaiInput.value ? short(sampaiInput.value) : 'Tanggal akhir';
+    }
+
+    // Tandai rentang terpilih; hover dipakai untuk pratinjau sebelum tanggal akhir dipilih
+    function paint(hover) {
+      const preview = !end && target === 'end' && start && hover > start ? hover : '';
+      const last = end || preview;
+      grid.querySelectorAll('.lapcal-day').forEach(cell => {
+        const key = cell.dataset.date;
+        const selected = key === start || key === end;
+        cell.classList.toggle('selected', selected);
+        cell.classList.toggle('preview', key === preview);
+        cell.classList.toggle('in-range', Boolean(start && last) && key > start && key < last);
+        cell.setAttribute('aria-pressed', String(selected));
+      });
+      byId('lapCalChipStart').textContent = start ? short(start) : '—';
+      byId('lapCalChipEnd').textContent = end ? short(end) : '—';
+      pop.querySelectorAll('.lapcal-chip').forEach(c => c.classList.toggle('active', c.dataset.target === target));
+      byId('lapCalApply').disabled = !start;
+      const total = start && end ? Math.round((toDate(end) - toDate(start)) / 86400000) + 1 : 0;
+      byId('lapCalHint').textContent = !start ? 'Pilih tanggal awal'
+        : total ? `${total} hari dipilih` : 'Pilih tanggal akhir';
+    }
+
+    function render() {
+      const todayKey = toKey(new Date());
+      const year = view.getFullYear();
+      const month = view.getMonth();
+      const offset = new Date(year, month, 1).getDay();
+      byId('lapCalTitle').textContent = `${months[month]} ${year}`;
+      grid.innerHTML = '';
+      for (let i = 0; i < 42; i++) {
+        const date = new Date(year, month, 1 - offset + i);
+        const key = toKey(date);
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'lapcal-day';
+        cell.textContent = date.getDate();
+        cell.dataset.date = key;
+        cell.setAttribute('aria-label', `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}${dataDays.has(key) ? ', ada data' : ''}`);
+        cell.classList.toggle('other', date.getMonth() !== month);
+        cell.classList.toggle('today', key === todayKey);
+        cell.classList.toggle('has-data', dataDays.has(key));
+        grid.appendChild(cell);
+      }
+      paint();
+    }
+
+    // Tanggal yang punya hasil grading diberi titik hijau
+    async function loadDataDays() {
+      try {
+        const response = await fetch('/api/laporan-stats?dari=&sampai=');
+        if (!response.ok) return;
+        const data = await response.json();
+        dataDays = new Set((data.per_hari || []).filter(d => d.total > 0).map(d => d.tanggal));
+        grid.querySelectorAll('.lapcal-day').forEach(c => c.classList.toggle('has-data', dataDays.has(c.dataset.date)));
+      } catch (error) {
+        console.warn('Penanda data kalender tidak termuat:', error);
+      }
+    }
+
+    function setOpen(open) {
+      if (open) {
+        if (typeof closePeriodeDropdown === 'function') closePeriodeDropdown();
+        start = dariInput.value;
+        end = sampaiInput.value;
+        target = start && !end ? 'end' : 'start';
+        const shown = end || start;
+        const base = shown ? toDate(shown) : new Date();
+        view = new Date(base.getFullYear(), base.getMonth(), 1);
+        render();
+        loadDataDays();
+      }
+      pop.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) {
+        // Geser popup agar tidak keluar layar
+        pop.style.left = '0';
+        const box = pop.getBoundingClientRect();
+        const overflow = box.right - (window.innerWidth - 12);
+        if (overflow > 0) pop.style.left = `${-Math.min(overflow, box.left - 12)}px`;
+      }
+    }
+
+    function pick(key) {
+      if (target === 'start' || !start) {
+        start = key;
+        end = '';
+        target = 'end';
+      } else if (key < start) {
+        start = key;
+        end = '';
+      } else {
+        end = key;
+        target = 'start';
+      }
+      const chosen = toDate(key);
+      if (chosen.getMonth() !== view.getMonth()) {
+        view = new Date(chosen.getFullYear(), chosen.getMonth(), 1);
+        render();
+        grid.querySelector(`[data-date="${key}"]`).focus({ preventScroll: true });
+      } else {
+        paint();
+      }
+    }
+
+    trigger.addEventListener('click', () => setOpen(pop.hidden));
+    pop.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.date) {
+        pick(btn.dataset.date);
+      } else if (btn.dataset.step) {
+        view = new Date(view.getFullYear(), view.getMonth() + Number(btn.dataset.step), 1);
+        render();
+      } else if (btn.dataset.target) {
+        target = btn.dataset.target;
+        const shown = target === 'start' ? start : end;
+        if (shown) {
+          view = new Date(toDate(shown).getFullYear(), toDate(shown).getMonth(), 1);
+          render();
+        } else {
+          paint();
+        }
+      } else if (btn.dataset.action === 'apply') {
+        if (!start) return;
+        dariInput.value = start;
+        sampaiInput.value = end || start;
+        sync();
+        setOpen(false);
+        onCustomDateChange();
+      } else if (btn.dataset.action === 'reset') {
+        setOpen(false);
+        clearAllFilters();
+      }
+    });
+    grid.addEventListener('mouseover', (e) => {
+      const cell = e.target.closest('.lapcal-day');
+      if (cell) paint(cell.dataset.date);
+    });
+    grid.addEventListener('mouseleave', () => paint());
+
+    window.lapCalSync = sync;
+    window._lapCalClose = () => setOpen(false);
+    if (!window._lapCalBound) {
+      window._lapCalBound = true;
+      // Fase capture agar tetap tertutup walau tombol lain menghentikan propagasi
+      document.addEventListener('click', (e) => {
+        const current = document.getElementById('lapCal');
+        if (current && !e.composedPath().includes(current)) window._lapCalClose();
+      }, true);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('lapCal')) window._lapCalClose();
+      });
+    }
+    sync();
+  })();
 </script>
 {% endblock %}

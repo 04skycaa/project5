@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Mushroom Grading System • Smart Quality Control{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/logobg.png') }}?v=1">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/logobg.png') }}?v=1">
 
   <!-- Apple Typography (SF Pro lookalike & Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,8 +18,11 @@
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
+  <!-- SweetAlert2 (notifikasi) -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" data-spa-lib="swal"></script>
+
   <!-- Stylesheet (Cache Busted) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=40.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=40.1">
   {% block extra_head %}{% endblock %}
 </head>
 
@@ -37,15 +42,7 @@
       <!-- Brand Logo -->
       <div class="brand-section">
         <div class="brand-icon-box">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path
-              d="M12 2a9 9 0 0 0-9 9c0 2 1.5 3 2.5 3.5.5.3 1.5.5 2.5.5h8c1 0 2-.2 2.5-.5 1-.5 2.5-1.5 2.5-3.5a9 9 0 0 0-9-9z" />
-            <path d="M10 15v5a2 2 0 0 0 4 0v-5" />
-            <circle cx="8" cy="9" r="1" fill="currentColor" />
-            <circle cx="12" cy="6" r="1.2" fill="currentColor" />
-            <circle cx="16" cy="9" r="1" fill="currentColor" />
-          </svg>
+          <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo Mushroom Grading">
         </div>
         <div class="brand-text sb-fade">
           <h2>Mushroom Grading</h2>
@@ -127,7 +124,8 @@
       </div>
 
       <!-- User Profile at Bottom -->
-      <div class="user-profile-card">
+      <div class="user-profile-card" id="btnLogout" role="button" tabindex="0" title="Keluar"
+        aria-label="Keluar dari aplikasi">
         <div class="user-avatar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -135,8 +133,8 @@
           </svg>
         </div>
         <div class="user-details sb-fade">
-          <h4>Admin</h4>
-          <p>admin@project5.id</p>
+          <h4>{{ session.user.username if session.user else 'Admin' }}</h4>
+          <p>Klik untuk keluar</p>
         </div>
         <svg class="sb-fade user-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94A3B8"
           stroke-width="2">
@@ -277,8 +275,51 @@
   </div>
 
   <!-- Scripts -->
-  <script src="{{ url_for('static', filename='js/dashboard.js') }}" data-spa-global="true"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}?v=40.1" data-spa-global="true"></script>
   {% block extra_scripts %}{% endblock %}
+
+  <!-- Logout lewat kartu profil di sidebar -->
+  <script data-spa-global="true">
+    (function () {
+      const card = document.getElementById('btnLogout');
+      if (!card) return;
+
+      async function logout() {
+        const text = 'Anda akan keluar dari aplikasi.';
+        const confirmed = window.Swal
+          ? (await Swal.fire({
+              icon: 'question', title: 'Keluar?', text, showCancelButton: true,
+              confirmButtonText: 'Ya, keluar', cancelButtonText: 'Batal', confirmButtonColor: '#6b6647'
+            })).isConfirmed
+          : confirm(text);
+        if (!confirmed) return;
+
+        try {
+          const response = await fetch('/logout', { method: 'POST' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          if (window.Swal) {
+            await Swal.fire({
+              icon: 'success', title: 'Berhasil keluar', timer: 1400,
+              showConfirmButton: false, allowOutsideClick: false
+            });
+          }
+          window.location.replace('/login');
+        } catch (error) {
+          const message = 'Gagal keluar. Server tidak dapat dihubungi.';
+          if (window.Swal) Swal.fire({ icon: 'error', title: 'Gagal keluar', text: message });
+          else alert(message);
+        }
+      }
+
+      card.addEventListener('click', logout);
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          logout();
+        }
+      });
+    })();
+  </script>
 
   <!-- ========================================================
        SEAMLESS SPA PERSISTENT GRADING CONTROLLER
@@ -481,6 +522,11 @@
         // KASUS 2: Muat halaman tujuan via fetch (untuk /proses pertama kali, atau /, /riwayat, /laporan)
         try {
           const resp = await fetch(url, { cache: 'no-store' });
+          // Sesi login habis: server mengalihkan ke halaman login
+          if (resp.redirected && new URL(resp.url).pathname === '/login') {
+            window.location.href = '/login';
+            return;
+          }
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const text = await resp.text();
           if (reqId !== navigationRequestId) return; // Abaikan jika sudah ada klik navigasi baru

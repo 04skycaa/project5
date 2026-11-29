@@ -1,0 +1,48 @@
+-- ==============================================================================
+-- AKUN LOGIN (username + password, tanpa email)
+-- Jalankan sekali di Supabase: Dashboard > SQL Editor > New query > Run
+-- ==============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+-- 1. Tabel akun. Password disimpan dalam bentuk hash (bcrypt), bukan teks asli.
+CREATE TABLE IF NOT EXISTS public.akun (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  username text NOT NULL,
+  password_hash text NOT NULL,
+  dibuat_pada timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT akun_pkey PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS akun_username_unik ON public.akun (lower(username));
+
+-- Tabel tidak bisa dibaca atau diubah lewat API publik
+ALTER TABLE public.akun ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.akun FROM anon, authenticated;
+
+-- 2. Fungsi pengecekan login yang dipanggil aplikasi
+CREATE OR REPLACE FUNCTION public.verifikasi_login(p_username text, p_password text)
+RETURNS TABLE (id uuid, username text)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+  SELECT a.id, a.username
+  FROM public.akun AS a
+  WHERE lower(a.username) = lower(p_username)
+    AND a.password_hash = crypt(p_password, a.password_hash);
+$$;
+
+REVOKE ALL ON FUNCTION public.verifikasi_login(text, text) FROM public;
+GRANT EXECUTE ON FUNCTION public.verifikasi_login(text, text)
+  TO anon, authenticated, service_role;
+
+-- ==============================================================================
+-- 3. BUAT AKUN (atau ganti password akun yang sudah ada)
+--    Ganti 'admin' dan 'GANTI_PASSWORD_INI', hapus tanda "--" di depan
+--    keempat baris di bawah, lalu jalankan.
+-- ==============================================================================
+-- INSERT INTO public.akun (username, password_hash)
+-- VALUES ('admin', extensions.crypt('GANTI_PASSWORD_INI', extensions.gen_salt('bf')))
+-- ON CONFLICT ((lower(username)))
+-- DO UPDATE SET password_hash = EXCLUDED.password_hash;

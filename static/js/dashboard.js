@@ -101,7 +101,8 @@ function initTrendChart() {
 
     btn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      dropdown.classList.toggle('open');
+      const isOpen = dropdown.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(isOpen));
     });
 
     dropdown.querySelectorAll('.custom-dropdown-item').forEach(item => {
@@ -111,8 +112,10 @@ function initTrendChart() {
         if (labelEl) labelEl.textContent = item.dataset.label || item.textContent.trim();
         dropdown.querySelectorAll('.custom-dropdown-item').forEach(el => {
           el.classList.toggle('active', el === item);
+          el.setAttribute('aria-selected', String(el === item));
         });
         dropdown.classList.remove('open');
+        btn?.setAttribute('aria-expanded', 'false');
         initTrendChart();
       });
     });
@@ -123,6 +126,7 @@ function initTrendChart() {
         const dd = document.getElementById('trendRangeDropdown');
         if (dd && !dd.contains(e.target)) {
           dd.classList.remove('open');
+          document.getElementById('trendRangeBtn')?.setAttribute('aria-expanded', 'false');
         }
       });
     }
