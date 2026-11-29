@@ -22,6 +22,82 @@ def get_mqtt_status():
         return dict(_mqtt_status)
 
 
+# Map servo_target string → perintah yang dikirim ke ESP32
+_SERVO_COMMAND_MAP = {
+    "SERVO_SEHAT":          {"servo": 1, "label": "Sehat"},
+    "SERVO_BB_TIDAK_CACAT": {"servo": 2, "label": "BB Tidak Cacat"},
+    "SERVO_BB_CACAT":       {"servo": 3, "label": "BB Cacat"},
+    "SERVO_TIDAK_LAYAK":    {"servo": 4, "label": "Tidak Layak"},
+}
+
+
+def publish_servo(servo_target: str) -> dict:
+    """
+    Publish perintah servo ke broker MQTT.
+
+    Parameters
+    ----------
+    servo_target : str
+        Nilai string dari grading, mis. "SERVO_SEHAT".
+
+    Returns
+    -------
+    dict  dengan keys:
+        published (bool)  – apakah publish berhasil
+        topic     (str)
+        payload   (str)
+        reason    (str)   – pesan jika tidak berhasil
+    """
+    global _mqtt_client
+
+    topic = os.getenv("MQTT_SERVO_TOPIC") or os.getenv("MQTT_TOPIC", "jamur/servo")
+    command = _SERVO_COMMAND_MAP.get(servo_target)
+
+    if command is None:
+        return {
+            "published": False,
+            "topic": topic,
+            "payload": None,
+            "reason": f"servo_target tidak dikenal: {servo_target!r}",
+        }
+
+    with _mqtt_lock:
+        connected = _mqtt_status["connected"]
+
+    if not connected or _mqtt_client is None:
+        return {
+            "published": False,
+            "topic": topic,
+            "payload": None,
+            "reason": "MQTT tidak terhubung",
+        }
+
+    payload = json.dumps({
+        "servo": command["servo"],
+        "target": servo_target,
+        "label": command["label"],
+    })
+
+    try:
+        result = _mqtt_client.publish(topic, payload, qos=1)
+        result.wait_for_publish(timeout=2.0)
+        print(f"[MQTT] Publish servo → topic={topic} payload={payload} rc={result.rc}")
+        return {
+            "published": result.rc == mqtt.MQTT_ERR_SUCCESS,
+            "topic": topic,
+            "payload": payload,
+            "reason": "ok" if result.rc == mqtt.MQTT_ERR_SUCCESS else f"rc={result.rc}",
+        }
+    except Exception as e:
+        print(f"[MQTT] Publish gagal: {e}")
+        return {
+            "published": False,
+            "topic": topic,
+            "payload": payload,
+            "reason": str(e),
+        }
+
+
 def on_connect(client, userdata, flags, reason_code, properties=None):
     with _mqtt_lock:
         if reason_code == 0:

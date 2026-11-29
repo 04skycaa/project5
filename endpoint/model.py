@@ -15,6 +15,7 @@ from werkzeug.utils import secure_filename
 
 from services.grading import CLASS_NORMALIZATION, determine_grading
 from services.pcv_analysis import analyze_bacterial_blotch
+from mqtt_bridge import publish_servo
 
 load_dotenv()
 
@@ -640,5 +641,20 @@ def camera_predict():
             "pcv_result": pcv_result,
             "db_saved": False
         }), 500
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # PUBLISH PERINTAH SERVO KE MQTT (setelah data berhasil tersimpan)
+    # ══════════════════════════════════════════════════════════════════════════
+    try:
+        mqtt_result = publish_servo(servo_target)
+        data["mqtt_published"] = mqtt_result["published"]
+        data["mqtt_topic"]     = mqtt_result["topic"]
+        if not mqtt_result["published"]:
+            current_app.logger.warning(
+                f"MQTT publish tidak berhasil: {mqtt_result['reason']}"
+            )
+    except Exception as mqtt_err:
+        current_app.logger.warning(f"MQTT publish error (non-fatal): {mqtt_err}")
+        data["mqtt_published"] = False
 
     return jsonify(data), 200
