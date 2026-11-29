@@ -88,25 +88,34 @@ def build_prompt(targets: list, counts: dict) -> str:
         "Maksimal 120 kata per penyakit."
     )
 
-
 def call_llm(prompt: str) -> str:
-    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    provider = os.getenv("LLM_PROVIDER", "openai_compat").strip()
+    base_url = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
+    api_key = os.getenv("LLM_API_KEY", "").strip()
     model = os.getenv("LLM_MODEL", "").strip()
-    if not api_key or not model:
-        raise RuntimeError("GROQ_API_KEY atau LLM_MODEL belum diatur di file .env.")
 
-    body = json.dumps({
+    if provider != "openai_compat":
+        raise RuntimeError(f"LLM_PROVIDER '{provider}' belum didukung (pakai openai_compat).")
+    if not base_url or not api_key or not model:
+        raise RuntimeError("LLM_BASE_URL, LLM_API_KEY, atau LLM_MODEL belum diatur di file .env.")
+
+    payload = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.4,
-        "max_tokens": 900,
-    }).encode("utf-8")
+        # Model "reasoning" (mis. gpt-oss) memakai sebagian token untuk berpikir,
+        # jadi batasnya dibuat lebih longgar agar jawaban tidak terpotong/kosong.
+        "max_tokens": 2000,
+    }
+    if "gpt-oss" in model.lower():
+        payload["reasoning_effort"] = "low"
+
     request = Request(
-        GROQ_URL,
-        data=body,
+        f"{base_url}/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
         headers={
             "content-type": "application/json",
             "accept": "application/json",
@@ -122,10 +131,15 @@ def call_llm(prompt: str) -> str:
             data = json.loads(response.read())
     except HTTPError as error:
         if error.code == 401:
-            raise RuntimeError("API key LLM tidak valid atau sudah dicabut.") from error
+            raise RuntimeError("LLM_API_KEY tidak valid atau sudah dicabut.") from error
         if error.code == 429:
             raise RuntimeError("Batas pemakaian LLM tercapai. Coba lagi beberapa saat.") from error
-        raise RuntimeError(f"LLM menolak permintaan (HTTP {error.code}).") from error
+        detail = ""
+        try:
+            detail = (json.loads(error.read()).get("error") or {}).get("message", "")[:150]
+        except Exception:
+            pass
+        raise RuntimeError(f"LLM menolak permintaan (HTTP {error.code}). {detail}".strip()) from error
     except (socket.timeout, TimeoutError):
         raise RuntimeError("LLM terlalu lama merespons.") from None
     except URLError as error:
