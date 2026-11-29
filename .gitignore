@@ -8,10 +8,11 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Environment Variables
+# Virtual Environment
+.venv/
+venv/
+.venv312/
 .env
-.env.*
-
 # IDE
 .vscode/
 
