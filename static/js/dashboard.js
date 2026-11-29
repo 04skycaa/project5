@@ -9,7 +9,42 @@ document.addEventListener('DOMContentLoaded', () => {
   initDonutChart();
   initModalHandling();
   initLiveSimulatedFeed();
+  initRecentTableScroller();
 });
+
+function initRecentTableScroller() {
+  const scroller = document.getElementById('recentTableScroll');
+  if (!scroller) return;
+
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let scrollLeft = 0;
+  let scrollTop = 0;
+
+  scroller.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
+    dragging = true;
+    startX = event.pageX;
+    startY = event.pageY;
+    scrollLeft = scroller.scrollLeft;
+    scrollTop = scroller.scrollTop;
+    scroller.classList.add('is-dragging');
+  });
+
+  window.addEventListener('mousemove', (event) => {
+    if (!dragging) return;
+    event.preventDefault();
+    scroller.scrollLeft = scrollLeft - (event.pageX - startX);
+    scroller.scrollTop = scrollTop - (event.pageY - startY);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    scroller.classList.remove('is-dragging');
+  });
+}
 
 /* 1. Real-time Live Clock */
 function initLiveClock() {
@@ -47,36 +82,92 @@ function initLiveClock() {
   window._dashboardClockInterval = setInterval(update, 1000);
 }
 
-/* 2. Tren Hasil Grading Area Chart (Chart.js) */
+/* 2. Tren Hasil Grading Area Chart (Chart.js) — Fokus % Jamur Sehat Harian */
 let trendChartInstance = null;
 function initTrendChart() {
   const ctx = document.getElementById('trendChart');
   if (!ctx) return;
+
+  const dropdown = document.getElementById('trendRangeDropdown');
+  const rangeSelect = document.getElementById('trendRangeSelect');
+  if (rangeSelect && !rangeSelect.dataset.bound) {
+    rangeSelect.dataset.bound = 'true';
+    rangeSelect.addEventListener('change', () => initTrendChart());
+  }
+  if (dropdown && !dropdown.dataset.bound) {
+    dropdown.dataset.bound = 'true';
+    const btn = document.getElementById('trendRangeBtn');
+    const labelEl = document.getElementById('trendRangeLabel');
+
+    btn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.toggle('open');
+    });
+
+    dropdown.querySelectorAll('.custom-dropdown-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.dataset.value = item.dataset.value || '7';
+        if (labelEl) labelEl.textContent = item.dataset.label || item.textContent.trim();
+        dropdown.querySelectorAll('.custom-dropdown-item').forEach(el => {
+          el.classList.toggle('active', el === item);
+        });
+        dropdown.classList.remove('open');
+        initTrendChart();
+      });
+    });
+
+    if (!window._trendDropdownDocClickBound) {
+      window._trendDropdownDocClickBound = true;
+      document.addEventListener('click', (e) => {
+        const dd = document.getElementById('trendRangeDropdown');
+        if (dd && !dd.contains(e.target)) {
+          dd.classList.remove('open');
+        }
+      });
+    }
+  }
+
   if (trendChartInstance) {
     trendChartInstance.destroy();
     trendChartInstance = null;
   }
 
-  const labels = ['21 Okt', '22 Okt', '23 Okt', '24 Okt', '25 Okt', '26 Okt', '27 Okt'];
+  const allDays = Array.isArray(window.SERVER_STATS?.per_hari) ? window.SERVER_STATS.per_hari : [];
+  const dayMap = new Map(allDays.filter(d => d && d.tanggal).map(d => [d.tanggal, d]));
 
-  // Create smooth Apple-like gradients
+  function formatYmdLocal(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const rangeVal = rangeSelect
+    ? (rangeSelect.value || '7')
+    : (dropdown ? (dropdown.dataset.value || '7') : '7');
+  const totalDays = rangeVal === 'month' ? today.getDate() : Number(rangeVal);
+  const dateKeys = [];
+  for (let i = totalDays - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    dateKeys.push(formatYmdLocal(d));
+  }
+
+  const labels = dateKeys.map(ymd => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`);
+  const sehatPercentages = dateKeys.map(ymd => {
+    const entry = dayMap.get(ymd);
+    if (!entry || !entry.total) return 0;
+    return Number(((entry.sehat / entry.total) * 100).toFixed(1));
+  });
+
   const chartCtx = ctx.getContext('2d');
-
   const greenGradient = chartCtx.createLinearGradient(0, 0, 0, 220);
-  greenGradient.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
-  greenGradient.addColorStop(1, 'rgba(16, 185, 129, 0.02)');
-
-  const blueGradient = chartCtx.createLinearGradient(0, 0, 0, 220);
-  blueGradient.addColorStop(0, 'rgba(0, 122, 255, 0.35)');
-  blueGradient.addColorStop(1, 'rgba(0, 122, 255, 0.02)');
-
-  const purpleGradient = chartCtx.createLinearGradient(0, 0, 0, 220);
-  purpleGradient.addColorStop(0, 'rgba(139, 92, 246, 0.35)');
-  purpleGradient.addColorStop(1, 'rgba(139, 92, 246, 0.02)');
-
-  const redGradient = chartCtx.createLinearGradient(0, 0, 0, 220);
-  redGradient.addColorStop(0, 'rgba(255, 59, 48, 0.30)');
-  redGradient.addColorStop(1, 'rgba(255, 59, 48, 0.02)');
+  greenGradient.addColorStop(0, 'rgba(52, 199, 89, 0.42)');
+  greenGradient.addColorStop(1, 'rgba(52, 199, 89, 0.02)');
 
   trendChartInstance = new Chart(ctx, {
     type: 'line',
@@ -84,100 +175,54 @@ function initTrendChart() {
       labels: labels,
       datasets: [
         {
-          label: 'Sehat',
-          data: [120, 135, 140, 165, 158, 205, 220],
+          label: 'Jamur Sehat (%)',
+          data: sehatPercentages,
           borderColor: '#34C759',
           backgroundColor: greenGradient,
           fill: true,
-          tension: 0.42,
+          tension: 0.4,
+          cubicInterpolationMode: 'monotone',
           borderWidth: 2.5,
           pointBackgroundColor: '#FFFFFF',
           pointBorderColor: '#34C759',
           pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-        },
-        {
-          label: 'BB (Tidak Cacat)',
-          data: [70, 95, 88, 92, 105, 112, 120],
-          borderColor: '#007AFF',
-          backgroundColor: blueGradient,
-          fill: true,
-          tension: 0.42,
-          borderWidth: 2.5,
-          pointBackgroundColor: '#FFFFFF',
-          pointBorderColor: '#007AFF',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-        },
-        {
-          label: 'BB (Cacat)',
-          data: [45, 60, 52, 65, 60, 70, 75],
-          borderColor: '#8B5CF6',
-          backgroundColor: purpleGradient,
-          fill: true,
-          tension: 0.42,
-          borderWidth: 2.5,
-          pointBackgroundColor: '#FFFFFF',
-          pointBorderColor: '#8B5CF6',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-        },
-        {
-          label: 'Tidak Layak',
-          data: [20, 28, 24, 32, 29, 36, 40],
-          borderColor: '#FF3B30',
-          backgroundColor: redGradient,
-          fill: true,
-          tension: 0.42,
-          borderWidth: 2.5,
-          pointBackgroundColor: '#FFFFFF',
-          pointBorderColor: '#FF3B30',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
+          pointRadius: 4.5,
+          pointHoverRadius: 6.5,
+          pointHitRadius: 14,
         }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
       plugins: {
         legend: {
-          display: true,
-          position: 'bottom',
-          labels: {
-            usePointStyle: true,
-            boxWidth: 6,
-            boxHeight: 6,
-            font: {
-              family: '-apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", sans-serif',
-              size: 9.5,
-              weight: '600'
-            },
-            color: '#64748B',
-            padding: 8
-          }
+          display: false
         },
         tooltip: {
-          backgroundColor: 'rgba(255, 255, 255, 0.92)',
+          backgroundColor: 'rgba(255, 255, 255, 0.94)',
           titleColor: '#0F172A',
-          bodyColor: '#334155',
-          borderColor: 'rgba(255, 255, 255, 0.9)',
+          bodyColor: '#15803D',
+          borderColor: 'rgba(52, 199, 89, 0.35)',
           borderWidth: 1,
           cornerRadius: 12,
           boxPadding: 6,
           usePointStyle: true,
           bodyFont: {
-            weight: '600'
+            weight: '700'
           },
           padding: 12,
-          shadowOffsetX: 0,
-          shadowOffsetY: 8,
-          shadowBlur: 16,
-          shadowColor: 'rgba(0, 0, 0, 0.1)'
+          callbacks: {
+            label: function (context) {
+              const day = dayMap.get(dateKeys[context.dataIndex]);
+              if (!day || !day.total) return ' Belum ada grading';
+              return ` Sehat: ${context.parsed.y}% (${day.sehat}/${day.total} jamur)`;
+            }
+          }
         }
       },
       scales: {
@@ -186,14 +231,16 @@ function initTrendChart() {
             display: false,
           },
           ticks: {
-            color: '#94A3B8',
+            color: '#64748B',
             font: {
               size: 11,
-              weight: '500'
+              weight: '600'
             }
           }
         },
         y: {
+          min: 0,
+          max: 100,
           border: {
             dash: [4, 4],
           },
@@ -201,12 +248,15 @@ function initTrendChart() {
             color: 'rgba(226, 232, 240, 0.6)',
           },
           ticks: {
-            color: '#94A3B8',
+            color: '#64748B',
             font: {
               size: 11,
-              weight: '500'
+              weight: '600'
             },
-            stepSize: 50
+            stepSize: 25,
+            callback: function (value) {
+              return value + '%';
+            }
           }
         }
       }
@@ -225,29 +275,30 @@ function initDonutChart() {
   }
 
   const centerLabel = document.querySelector('.donut-center-label');
-  const serverStats = window.SERVER_STATS || {};
-  const donutData = [
-    serverStats.jamur_sehat ?? 892,
-    serverStats.bb_cacat ?? 150,
-    serverStats.bb_tidak_cacat ?? 91,
-    serverStats.tidak_layak ?? 115
+  const kat6 = window.SERVER_STATS?.kat6 || {};
+  const kat6Labels = [
+    'Healthy',
+    'Bacterial Blotch Tidak Cacat',
+    'Bacterial Blotch Cacat',
+    'Dry Bubble',
+    'Cobweb Disease',
+    'Wet Bubble'
   ];
+  const kat6Colors = ['#4ADE80', '#3B82F6', '#7C3AED', '#F59E0B', '#EC4899', '#EF4444'];
+  const donutData = kat6Labels.map(name => Number(kat6[name] ?? 0));
+  const totalCount = donutData.reduce((a, b) => a + b, 0);
+  const isEmpty = totalCount === 0;
 
   donutChartInstance = new Chart(ctx, {
     type: 'doughnut',
     data: {
-      labels: ['Sehat', 'BB (Cacat)', 'BB (Tidak Cacat)', 'Tidak Layak'],
+      labels: isEmpty ? ['Belum ada data'] : kat6Labels,
       datasets: [{
-        data: donutData,
-        backgroundColor: [
-          '#34C759', // Sehat (Green)
-          '#8B5CF6', // BB Cacat (Purple)
-          '#007AFF', // BB Tidak Cacat (Blue)
-          '#FF3B30'  // Tidak Layak (Red)
-        ],
+        data: isEmpty ? [1] : donutData,
+        backgroundColor: isEmpty ? ['#E2E8F0'] : kat6Colors,
         borderWidth: 3,
         borderColor: '#FFFFFF',
-        hoverOffset: 6
+        hoverOffset: isEmpty ? 0 : 6
       }]
     },
     options: {
@@ -273,6 +324,7 @@ function initDonutChart() {
           display: false // We use custom HTML legend matching the design
         },
         tooltip: {
+          enabled: !isEmpty,
           backgroundColor: 'rgba(255, 255, 255, 0.98)',
           titleColor: '#0F172A',
           bodyColor: '#334155',
@@ -285,8 +337,7 @@ function initDonutChart() {
           callbacks: {
             label: function (context) {
               const value = context.parsed || 0;
-              const total = 1248;
-              const pct = ((value / total) * 100).toFixed(1);
+              const pct = totalCount > 0 ? ((value / totalCount) * 100).toFixed(1) : '0.0';
               return ` ${value} (${pct}%)`;
             }
           }

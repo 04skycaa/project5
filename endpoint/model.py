@@ -53,8 +53,10 @@ def get_supabase():
 
     try:
         from supabase import create_client
+        from supabase.lib.client_options import SyncClientOptions
 
-        _supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        options = SyncClientOptions(postgrest_client_timeout=10)
+        _supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY, options=options)
         return _supabase_client
     except Exception as e:
         print(f"[ERROR] Gagal inisialisasi Supabase client: {e}")

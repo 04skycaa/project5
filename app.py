@@ -19,6 +19,7 @@ from services.rekomendasi import (
 )
 from mqtt_bridge import start_mqtt, data_terbaru
 start_mqtt()
+from export_riwayat import build_excel_riwayat, OPENPYXL_AVAILABLE as RIWAYAT_EXCEL_OK
 
 
 try:
@@ -199,10 +200,13 @@ def calculate_database_stats():
         return stats
 
     healthy = bb_defect = bb_safe = reject = 0
+    kat6 = {name: 0 for name in DETAIL_KATEGORI_NAMES}
     for row in rows:
         category = row.get("detail_kategori") or {}
         category_name = category.get("nama_kategori", "").strip()
         quantity = int(row.get("jumlah", 0) or 0)
+        if category_name in kat6:
+            kat6[category_name] += quantity
         if category_name == "Healthy":
             healthy += quantity
         elif category_name == "Bacterial Blotch Tidak Cacat":
@@ -227,6 +231,8 @@ def calculate_database_stats():
         "keberhasilan_rate": round((healthy + bb_safe) / total * 100, 1),
         "rata_rata_hari": round(total / max(1, total_sessions), 1),
         "reject_rate": reject_pct,
+        "kat6": kat6,
+        "kat6_pct": {name: round(val / total * 100, 1) for name, val in kat6.items()},
         "percentages": {
             "sehat": healthy_pct,
             "bb_cacat": bb_defect_pct,
@@ -250,6 +256,8 @@ def _empty_stats():
         "keberhasilan_rate": 0.0,
         "rata_rata_hari": 0.0,
         "reject_rate": 0.0,
+        "kat6": {name: 0 for name in DETAIL_KATEGORI_NAMES},
+        "kat6_pct": {name: 0.0 for name in DETAIL_KATEGORI_NAMES},
         "percentages": {
             "sehat": 0.0,
             "bb_cacat": 0.0,
@@ -647,13 +655,14 @@ def format_inspections(raw_rows):
 
         rentang_sesi = f"{waktu_mulai_str} - {waktu_selesai_str} WIB" if waktu_mulai_str != '-' else "-"
 
-        conf_val = float(r.get('confidence', 0.0) or 0.0)
-        if 0.0 < conf_val <= 1.0:
-            conf_val = round(conf_val * 100.0, 1)
-        elif conf_val > 1.0:
-            conf_val = round(conf_val, 1)
-        else:
-            conf_val = 98.5
+        raw_confidence = r.get('confidence')
+        conf_val = None
+        if raw_confidence is not None:
+            conf_val = float(raw_confidence)
+            if 0.0 <= conf_val <= 1.0:
+                conf_val = round(conf_val * 100.0, 1)
+            else:
+                conf_val = round(conf_val, 1)
 
         ai_class = r.get('ai_class') or default_ai
 
@@ -662,6 +671,8 @@ def format_inspections(raw_rows):
             'full_id': str(r.get('id', '')),
             'image': r.get('image_path') or '',
             'category': display_category,
+            'nama_kategori': r.get('kategori') or display_category,
+            'jumlah': int(r.get('jumlah', 0) or 0),
             'category_badge': badge,
             'ai_class': ai_class,
             'confidence': conf_val,
@@ -777,8 +788,9 @@ def get_live_stats():
 
 @app.route('/')
 def dashboard():
-    inspections = get_current_inspections(10)
+    inspections = get_current_inspections(10)[:10]
     stats = get_live_stats()
+    stats["per_hari"] = fetch_laporan_stats().get("per_hari", [])
     return render_template('dashboard.html', active_page='dashboard', inspections=inspections, stats=stats)
 
 
