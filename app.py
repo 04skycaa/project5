@@ -17,6 +17,8 @@ from services.rekomendasi import (
     generate_recommendation,
     get_session_counts,
 )
+from mqtt_bridge import start_mqtt, data_terbaru
+start_mqtt()
 
 
 try:
