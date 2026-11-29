@@ -755,38 +755,171 @@
     }
   }
 
+  .laporan-print-document {
+    display: none;
+  }
+
   /* Print Stylesheet */
+  @page {
+    size: A4 portrait;
+    margin: 1.5cm;
+  }
+
   @media print {
+    html,
     body {
+      width: auto !important;
+      height: auto !important;
+      max-height: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
       background: #FFFFFF !important;
-      color: #000000 !important;
+      color: #111111 !important;
+    }
+
+    body * {
+      visibility: hidden !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
     }
 
     .sidebar,
+    .mobile-tab-bar,
+    .ambient-glow-1,
+    .ambient-glow-2,
+    .ambient-glow-3,
+    .ambient-glow-4,
     .top-header .header-actions,
     .laporan-filter-bar,
-    #laporanLoadingOverlay {
+    #laporanLoadingOverlay,
+    .laporan-charts-grid,
+    canvas {
       display: none !important;
     }
 
-    .app-container {
+    #appContainer,
+    #mainContentPanel,
+    #spaPageHost {
+      display: block !important;
+      position: static !important;
+      width: 100% !important;
+      max-width: none !important;
+      height: auto !important;
+      max-height: none !important;
+      min-width: 0 !important;
       margin: 0 !important;
       padding: 0 !important;
+      overflow: visible !important;
+      border: 0 !important;
+      background: #FFFFFF !important;
     }
 
-    .grade-box,
-    .laporan-chart-card,
-    .perhari-table-card,
-    .summary-strip-item,
-    .reko-card {
-      border: 1px solid #CCCCCC !important;
+    #spaPageHost > * {
+      display: none !important;
+    }
+
+    .laporan-print-document,
+    .laporan-print-document * {
+      visibility: visible !important;
+    }
+
+    #spaPageHost > .laporan-print-document {
+      display: block !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      color: #111111 !important;
       background: #FFFFFF !important;
-      box-shadow: none !important;
+      font-family: Arial, Helvetica, sans-serif !important;
+      font-size: 9pt !important;
+      line-height: 1.35 !important;
+    }
+
+    .laporan-print-document h1,
+    .laporan-print-document h2,
+    .laporan-print-document p {
+      margin: 0;
+    }
+
+    .laporan-print-header {
+      padding-bottom: 10px;
+      border-bottom: 3px solid #111111;
+      text-align: center;
+    }
+
+    .laporan-print-header h1 {
+      font-size: 16pt;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .laporan-print-header p {
+      margin-top: 4px;
+      font-size: 11pt;
+      font-weight: 700;
+    }
+
+    .laporan-print-metadata {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 24px;
+      margin: 12px 0 16px;
+    }
+
+    .laporan-print-metadata p {
+      margin: 2px 0;
+    }
+
+    .laporan-print-section {
+      margin-top: 13px;
+    }
+
+    .laporan-print-section h2 {
+      margin-bottom: 6px;
+      font-size: 10pt;
+      font-weight: 800;
+    }
+
+    .laporan-print-document table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      break-inside: avoid;
       page-break-inside: avoid;
     }
 
-    .chart-canvas-wrap {
-      height: 200px !important;
+    .laporan-print-document th,
+    .laporan-print-document td {
+      padding: 5px 6px;
+      border: 1px solid #333333;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .laporan-print-document th {
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .laporan-print-document tfoot td {
+      font-weight: 800;
+    }
+
+    .laporan-print-quality-note {
+      margin-top: 7px !important;
+      font-size: 8.5pt;
+    }
+
+    .laporan-print-daily {
+      font-size: 8pt !important;
+    }
+
+    .laporan-print-daily th,
+    .laporan-print-daily td {
+      padding: 4px 3px;
+      text-align: center;
     }
   }
 </style>
@@ -807,7 +940,7 @@
   </div>
   <div class="header-actions">
     <div class="date-badge" id="liveDateBadge">—</div>
-    <button class="btn-detail" onclick="window.print()" title="Cetak atau Simpan sebagai PDF">
+    <button class="btn-detail" onclick="printLaporan()" title="Cetak atau Simpan sebagai PDF">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         style="display:inline;vertical-align:middle;margin-right:4px;">
         <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -1141,6 +1274,60 @@
   </div>
 </div>
 
+<!-- Dokumen khusus cetak; tidak mengubah tampilan laporan di layar. -->
+<div class="laporan-print-document" aria-hidden="true">
+  <header class="laporan-print-header">
+    <h1>SISTEM GRADING JAMUR KANCING</h1>
+    <p>LAPORAN REKAPITULASI HASIL SORTIR PANEN JAMUR</p>
+  </header>
+
+  <section class="laporan-print-metadata">
+    <div>
+      <p><strong>Periode Data:</strong> <span id="printPeriode">—</span></p>
+      <p><strong>Waktu Cetak:</strong> <span id="printWaktu">—</span></p>
+    </div>
+    <div>
+      <p><strong>Total Diperiksa:</strong> <span id="printTotalDiperiksa">0</span> butir</p>
+      <p><strong>Total Sesi:</strong> <span id="printTotalSesi">0</span> sesi</p>
+    </div>
+  </section>
+
+  <section class="laporan-print-section">
+    <h2>1. RINGKASAN HASIL PEMILAHAN</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Kategori Kotak</th>
+          <th>Status Kelayakan</th>
+          <th>Jumlah</th>
+          <th>Persentase</th>
+        </tr>
+      </thead>
+      <tbody id="printRingkasanBody"></tbody>
+      <tfoot id="printRingkasanFoot"></tfoot>
+    </table>
+    <p class="laporan-print-quality-note" id="printCatatanKualitas"></p>
+  </section>
+
+  <section class="laporan-print-section">
+    <h2>2. RINCIAN HASIL SORTIR HARIAN</h2>
+    <table class="laporan-print-daily">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Sehat (Kotak 1)</th>
+          <th>BB Tidak Cacat (Kotak 2)</th>
+          <th>BB Cacat (Kotak 3)</th>
+          <th>Tidak Layak (Kotak 4)</th>
+          <th>Total Harian</th>
+        </tr>
+      </thead>
+      <tbody id="printHarianBody"></tbody>
+      <tfoot id="printHarianFoot"></tfoot>
+    </table>
+  </section>
+</div>
+
 <!-- Initial Data JSON -->
 <script id="initialStatsJson" type="application/json">{{ stats|tojson }}</script>
 {% endblock %}
@@ -1184,6 +1371,7 @@
 
   let barChartInst = null;
   let donutChartInst = null;
+  let latestReportStats = {};
   let _currentDari = document.getElementById('dariInput')?.value || '';
   let _currentSampai = document.getElementById('sampaiInput')?.value || '';
 
@@ -1365,11 +1553,165 @@
   //  ORCHESTRATOR RENDER ALL
   // ═══════════════════════════════════════════════════════
   function renderAll(d) {
+    latestReportStats = d || {};
     updateKPIs(d);
     renderBarChart(d);
     renderDonutChart(d);
     renderKat6Table(d);
     renderPerHariTable(d);
+    renderPrintReport(d);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
+  }
+
+  function formatPrintNumber(value) {
+    return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
+  }
+
+  function formatPrintDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+    if (!match) return String(value || '—');
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+
+  function renderPrintReport(d) {
+    if (!d) return;
+
+    const dailyRows = Array.isArray(d.per_hari) ? d.per_hari : [];
+    const firstDate = dailyRows.length ? dailyRows[0].tanggal : '';
+    const lastDate = dailyRows.length ? dailyRows[dailyRows.length - 1].tanggal : '';
+    const from = d.dari || firstDate;
+    const until = d.sampai || lastDate;
+    let period = 'Semua data';
+
+    if (from && until) {
+      period = from === until
+        ? formatPrintDate(from)
+        : `${formatPrintDate(from)} – ${formatPrintDate(until)}`;
+    } else if (from) {
+      period = `Sejak ${formatPrintDate(from)}`;
+    } else if (until) {
+      period = `Hingga ${formatPrintDate(until)}`;
+    }
+
+    document.getElementById('printPeriode').textContent = period;
+    document.getElementById('printTotalDiperiksa').textContent = formatPrintNumber(d.total_jamur);
+    document.getElementById('printTotalSesi').textContent = formatPrintNumber(d.total_sesi);
+
+    const summaryRows = [
+      ['Kotak 1 : Sehat', 'Layak Jual (Utama)', 'sehat'],
+      ['Kotak 2 : BB Tidak Cacat', 'Layak Jual (Toleransi)', 'bb_tidak_cacat'],
+      ['Kotak 3 : BB Cacat', 'Mutu Rendah / Sortir Ulang', 'bb_cacat'],
+      ['Kotak 4 : Tidak Layak', 'Afkir / Dibuang', 'tidak_layak']
+    ];
+    const percentages = d.percentages || {};
+    document.getElementById('printRingkasanBody').innerHTML = summaryRows.map(([category, status, key]) => `
+      <tr>
+        <td>${category}</td>
+        <td>${status}</td>
+        <td>${formatPrintNumber(d[key])} butir</td>
+        <td>${(Number(percentages[key]) || 0).toFixed(1)}%</td>
+      </tr>
+    `).join('');
+    document.getElementById('printRingkasanFoot').innerHTML = `
+      <tr>
+        <td colspan="2">TOTAL KESELURUHAN</td>
+        <td>${formatPrintNumber(d.total_jamur)} butir</td>
+        <td>100.0%</td>
+      </tr>
+    `;
+
+    const rejectionNames = {
+      'Bacterial Blotch Cacat': 'Bercak Bakteri (Cacat)',
+      'Dry Bubble': 'Gelembung Kering',
+      'Cobweb Disease': 'Penyakit Jaring Laba-laba',
+      'Wet Bubble': 'Gelembung Basah'
+    };
+    const categories = d.kat6 || {};
+    const categoryPercentages = d.kat6_pct || {};
+    const topRejectionFactors = Object.keys(rejectionNames)
+      .map(name => ({
+        name: rejectionNames[name],
+        count: Number(categories[name]) || 0,
+        percentage: Number(categoryPercentages[name]) || 0
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 2);
+
+    let qualityNote = `Catatan Kualitas: Tingkat lolos jual sebesar ${(Number(d.keberhasilan_rate) || 0).toFixed(1)}% (${formatPrintNumber((Number(d.sehat) || 0) + (Number(d.bb_tidak_cacat) || 0))} butir).`;
+    if (topRejectionFactors.length && topRejectionFactors[0].count > 0) {
+      const factorText = topRejectionFactors.map(factor =>
+        `${factor.name} (${factor.percentage.toFixed(1)}%)`
+      ).join(' dan ');
+      qualityNote += ` Faktor penolakan tertinggi disebabkan oleh ${factorText}.`;
+    } else {
+      qualityNote += ' Faktor penolakan belum tercatat.';
+    }
+    document.getElementById('printCatatanKualitas').textContent = qualityNote;
+
+    let sumHealthy = 0;
+    let sumBbSafe = 0;
+    let sumBbDefect = 0;
+    let sumRejected = 0;
+    let sumDaily = 0;
+    document.getElementById('printHarianBody').innerHTML = dailyRows.length
+      ? dailyRows.map(row => {
+        const healthy = Number(row.sehat) || 0;
+        const bbSafe = Number(row.bb_tidak_cacat) || 0;
+        const bbDefect = Number(row.bb_cacat) || 0;
+        const rejected = Number(row.tidak_layak) || 0;
+        const total = Number(row.total) || 0;
+        sumHealthy += healthy;
+        sumBbSafe += bbSafe;
+        sumBbDefect += bbDefect;
+        sumRejected += rejected;
+        sumDaily += total;
+        return `
+          <tr>
+            <td>${escapeHtml(row.tanggal_fmt || formatPrintDate(row.tanggal))}</td>
+            <td>${formatPrintNumber(healthy)}</td>
+            <td>${formatPrintNumber(bbSafe)}</td>
+            <td>${formatPrintNumber(bbDefect)}</td>
+            <td>${formatPrintNumber(rejected)}</td>
+            <td>${formatPrintNumber(total)}</td>
+          </tr>
+        `;
+      }).join('')
+      : '<tr><td colspan="6">Tidak ada data harian pada periode ini.</td></tr>';
+
+    document.getElementById('printHarianFoot').innerHTML = `
+      <tr>
+        <td>TOTAL</td>
+        <td>${formatPrintNumber(sumHealthy)}</td>
+        <td>${formatPrintNumber(sumBbSafe)}</td>
+        <td>${formatPrintNumber(sumBbDefect)}</td>
+        <td>${formatPrintNumber(sumRejected)}</td>
+        <td>${formatPrintNumber(sumDaily)}</td>
+      </tr>
+    `;
+  }
+
+  function printLaporan() {
+    renderPrintReport(latestReportStats);
+    const printedAt = new Date().toLocaleString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    });
+    document.getElementById('printWaktu').textContent = `${printedAt} WIB`;
+    window.print();
   }
 
   // ═══════════════════════════════════════════════════════

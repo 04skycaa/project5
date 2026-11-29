@@ -1,5 +1,4 @@
 import os
-import csv
 import io
 from datetime import datetime, timezone, timedelta
 from flask import Flask, render_template, jsonify, request, Response
@@ -25,23 +24,12 @@ from export_riwayat import build_excel_riwayat, OPENPYXL_AVAILABLE as RIWAYAT_EX
 try:
     import openpyxl
     from openpyxl.styles import (
-        Font, PatternFill, Alignment, Border, Side, GradientFill
+        Font, PatternFill, Alignment, Border, Side
     )
     from openpyxl.utils import get_column_letter
     OPENPYXL_AVAILABLE = True
 except ImportError:
     OPENPYXL_AVAILABLE = False
-
-SERVO_BY_CATEGORY = {
-    'Healthy': 'Kotak 1: Jamur Sehat',
-    'Bacterial Blotch Tidak Cacat': 'Kotak 2: BB Tidak Cacat',
-    'Bacterial Blotch Cacat': 'Kotak 3: BB Cacat',
-    'Dry Bubble': 'Kotak 4: Jamur Tidak Layak',
-    'Cobweb Disease': 'Kotak 4: Jamur Tidak Layak',
-    'Wet Bubble': 'Kotak 4: Jamur Tidak Layak',
-}
-EXPORT_HEADERS = ["No", "ID Inspeksi", "Tanggal", "Sesi", "Kategori Jamur",
-                  "Jumlah Jamur", "Tujuan Sortir"]
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'mushroom-grading-secret-key-2026')
@@ -689,22 +677,6 @@ def format_inspections(raw_rows):
     return formatted
 
 
-def _export_row(number, item):
-    """Menyusun satu baris ekspor (dipakai oleh XLSX dan CSV)."""
-    sesi_info = item.get('sesi') or {}
-    nomor_sesi = sesi_info.get('nomor_sesi')
-    category = str(item.get('kategori') or '-')
-    return [
-        number,
-        str(item.get('id', '')),
-        sesi_info.get('tanggal') or '-',
-        f"Sesi #{nomor_sesi}" if nomor_sesi else "-",
-        category,
-        int(item.get('jumlah', 0) or 0),
-        SERVO_BY_CATEGORY.get(category, '-'),
-    ]
-
-
 def get_current_inspections(limit=100):
     """Mengambil data riil dari Supabase tanpa data palsu."""
     supabase_data = fetch_latest_inspections(limit=limit)
@@ -954,219 +926,285 @@ def api_inspections():
 
 @app.route('/api/export-csv')
 def export_csv():
-    """Ekspor data inspeksi dari Supabase ke format Excel (.xlsx) dengan styling profesional."""
+    """Ekspor laporan rekapitulasi dua sheet dalam format Excel."""
     dari = request.args.get('dari', '').strip()
     sampai = request.args.get('sampai', '').strip()
+    stats = fetch_laporan_stats(dari, sampai)
     raw_data = fetch_latest_inspections(
         limit=5000,
         dari=dari if dari else None,
         sampai=sampai if sampai else None
     )
-    WIB = timezone(timedelta(hours=7))
     now_wib = datetime.now(WIB)
 
     if not OPENPYXL_AVAILABLE:
-        # Fallback ke CSV jika openpyxl tidak tersedia
-        output = io.BytesIO()
-        output.write(b'\xef\xbb\xbf')
-        text_buf = io.StringIO()
-        writer = csv.writer(text_buf, delimiter=';')
-        writer.writerow(EXPORT_HEADERS)
-        for i, item in enumerate(raw_data or [], start=1):
-            writer.writerow(_export_row(i, item))
-        output.write(text_buf.getvalue().encode('utf-8'))
-        filename = f"Grading_Jamur_{now_wib.strftime('%Y%m%d_%H%M')}.csv"
-        return Response(output.getvalue(), mimetype="text/csv; charset=utf-8",
-                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+        return Response(
+            "Ekspor Excel tidak tersedia karena pustaka openpyxl belum terpasang.",
+            status=503,
+            mimetype="text/plain; charset=utf-8"
+        )
 
-    # ── XLSX dengan openpyxl ──────────────────────────────────────────────────
     wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Riwayat Grading"
+    summary = wb.active
+    summary.title = "Ringkasan Laporan"
+    log = wb.create_sheet("Data Log Inspeksi")
 
-    # ── Palet warna ──────────────────────────────────────────────────────────
-    CLR_HEADER_BG  = "2D6A4F"   # hijau tua
-    CLR_HEADER_FG  = "FFFFFF"
-    CLR_TITLE_BG   = "1B4332"   # hijau sangat tua
-    CLR_TITLE_FG   = "FFFFFF"
-    CLR_SUB_BG     = "52B788"   # hijau muda
-    CLR_SUB_FG     = "FFFFFF"
-    CLR_ROW_ODD    = "F0FFF4"   # hijau amat muda
-    CLR_ROW_EVEN   = "FFFFFF"
-    CLR_SUMM_BG    = "D8F3DC"   # hijau pastel
-    CLR_SUMM_LABEL = "1B4332"
-    CLR_BORDER     = "B7E4C7"
-    CLR_SEHAT      = "D1FAE5"
-    CLR_BB_SAFE    = "FEF9C3"
-    CLR_BB_DEF     = "FFE4E6"
-    CLR_REJECT     = "FECACA"
+    dark_green = "1B4332"
+    white = "FFFFFF"
+    border_gray = "BFBFBF"
+    total_gray = "E9ECEF"
+    thin_border = Border(
+        left=Side(style="thin", color=border_gray),
+        right=Side(style="thin", color=border_gray),
+        top=Side(style="thin", color=border_gray),
+        bottom=Side(style="thin", color=border_gray)
+    )
+    white_fill = PatternFill(fill_type="solid", fgColor=white)
+    header_fill = PatternFill(fill_type="solid", fgColor=dark_green)
+    total_fill = PatternFill(fill_type="solid", fgColor=total_gray)
 
-    thin = Side(style='thin', color=CLR_BORDER)
-    medium = Side(style='medium', color="2D6A4F")
-    border_cell  = Border(left=thin, right=thin, top=thin, bottom=thin)
-    border_header = Border(left=medium, right=medium, top=medium, bottom=medium)
+    def format_date(value):
+        if not value:
+            return "-"
+        try:
+            return datetime.strptime(str(value)[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+        except ValueError:
+            return str(value)
 
-    def fill(hex_color):
-        return PatternFill("solid", fgColor=hex_color)
+    def apply_table_cell(cell, *, is_header=False, is_total=False, italic=False):
+        cell.border = thin_border
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+        if is_header:
+            cell.fill = header_fill
+            cell.font = Font(bold=True, color=white)
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        elif is_total:
+            cell.fill = total_fill
+            cell.font = Font(bold=True)
+        else:
+            cell.fill = white_fill
+            cell.font = Font(italic=italic)
 
-    def font(bold=False, color="000000", size=11, name="Calibri"):
-        return Font(bold=bold, color=color, size=size, name=name)
+    def autofit_columns(sheet):
+        for column_cells in sheet.columns:
+            max_length = max(
+                (
+                    len(str(cell.value))
+                    for cell in column_cells
+                    if cell.value is not None
+                    and not any(
+                        cell.coordinate in merged_range
+                        for merged_range in sheet.merged_cells.ranges
+                    )
+                ),
+                default=0
+            )
+            column_letter = get_column_letter(column_cells[0].column)
+            sheet.column_dimensions[column_letter].width = min(255, max(10, max_length + 2))
 
-    def align(h="left", v="center", wrap=False):
-        return Alignment(horizontal=h, vertical=v, wrap_text=wrap)
+    days = stats.get("per_hari") or []
+    actual_start = days[0].get("tanggal") if days else ""
+    actual_end = days[-1].get("tanggal") if days else ""
+    start_date = dari or actual_start
+    end_date = sampai or actual_end
+    period = f"{format_date(start_date)} – {format_date(end_date)}" if start_date or end_date else "-"
+    total_mushrooms = int(stats.get("total_jamur", 0) or 0)
 
-    # ── Lebar kolom ──────────────────────────────────────────────────────────
-    col_widths = [5, 18, 16, 16, 30, 18, 28]
-    for idx, w in enumerate(col_widths, start=1):
-        ws.column_dimensions[get_column_letter(idx)].width = w
+    summary["A1"] = "SISTEM GRADING JAMUR KANCING"
+    summary["A1"].font = Font(bold=True, size=14, color=dark_green)
+    summary["A2"] = "LAPORAN REKAPITULASI HASIL SORTIR PANEN JAMUR"
+    summary["A2"].font = Font(bold=True, size=11)
+    summary["A3"] = f"Periode Data : {period}"
+    summary["D3"] = f"Total Diperiksa : {total_mushrooms} Butir"
+    summary["A4"] = f"Waktu Cetak : {now_wib.strftime('%d/%m/%Y %H:%M')} WIB"
+    summary["D4"] = f"Total Sesi : {int(stats.get('total_sesi', 0) or 0)} Sesi"
+    for cell in ("A3", "D3", "A4", "D4"):
+        summary[cell].alignment = Alignment(vertical="center")
 
-    NUM_COLS = len(col_widths)
+    summary["A6"] = "1. RINGKASAN HASIL PEMILAHAN"
+    summary["A6"].font = Font(bold=True)
+    summary_headers = [
+        "Kategori Kotak",
+        "Status Kelayakan",
+        "Jumlah (Butir)",
+        "Persentase (%)"
+    ]
+    for column, header in enumerate(summary_headers, start=1):
+        apply_table_cell(summary.cell(row=7, column=column, value=header), is_header=True)
 
-    # ── Baris 1: Judul besar ─────────────────────────────────────────────────
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=NUM_COLS)
-    c = ws.cell(row=1, column=1, value="🍄  LAPORAN HASIL GRADING JAMUR KANCING")
-    c.font      = font(bold=True, color=CLR_TITLE_FG, size=16)
-    c.fill      = fill(CLR_TITLE_BG)
-    c.alignment = align(h="center")
-    ws.row_dimensions[1].height = 36
+    category_rows = [
+        ("Kotak 1 : Sehat", "Layak Jual (Utama)", "sehat"),
+        ("Kotak 2 : BB Tidak Cacat", "Layak Jual (Toleransi)", "bb_tidak_cacat"),
+        ("Kotak 3 : BB Cacat", "Mutu Rendah / Sortir Ulang", "bb_cacat"),
+        ("Kotak 4 : Tidak Layak", "Afkir / Dibuang", "tidak_layak")
+    ]
+    percentages = stats.get("percentages") or {}
+    for row_number, (category, status, key) in enumerate(category_rows, start=8):
+        values = (
+            category,
+            status,
+            int(stats.get(key, 0) or 0),
+            (float(percentages.get(key, 0) or 0) / 100)
+        )
+        for column, value in enumerate(values, start=1):
+            cell = summary.cell(row=row_number, column=column, value=value)
+            apply_table_cell(cell)
+        summary.cell(row=row_number, column=3).number_format = '#,##0'
+        summary.cell(row=row_number, column=4).number_format = '0.0%'
 
-    # ── Baris 2: Sub-judul ───────────────────────────────────────────────────
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=NUM_COLS)
-    c = ws.cell(row=2, column=1, value="Sistem Grading Otomatis Berbasis AI · Mushroom Grading System")
-    c.font      = font(bold=False, color=CLR_SUB_FG, size=11)
-    c.fill      = fill(CLR_SUB_BG)
-    c.alignment = align(h="center")
-    ws.row_dimensions[2].height = 22
+    for column, value in enumerate(
+        ("TOTAL KESELURUHAN", "-", "=SUM(C8:C11)", "=SUM(D8:D11)"),
+        start=1
+    ):
+        cell = summary.cell(row=12, column=column, value=value)
+        apply_table_cell(cell, is_total=True)
+    summary["C12"].number_format = '#,##0'
+    summary["D12"].number_format = '0.0%'
 
-    # ── Baris 3: Info ekspor ─────────────────────────────────────────────────
-    ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=NUM_COLS)
-    total_records = len(raw_data or [])
-    total_jamur = sum(int(r.get('jumlah', 0) or 0) for r in raw_data or [])
-    info_text = (f"Diekspor pada: {now_wib.strftime('%d %B %Y, %H:%M WIB')}     |"
-                 f"     Total Jamur: {total_jamur}")
-    c = ws.cell(row=3, column=1, value=info_text)
-    c.font      = font(bold=False, color="374151", size=10)
-    c.fill      = fill("F9FBE7")
-    c.alignment = align(h="center")
-    ws.row_dimensions[3].height = 18
+    categories = stats.get("kat6") or {}
+    category_percentages = stats.get("kat6_pct") or {}
+    rejection_factors = [
+        ("Bacterial Blotch Cacat", "Bercak Bakteri (Cacat)"),
+        ("Dry Bubble", "Gelembung Kering"),
+        ("Cobweb Disease", "Penyakit Jaring Laba-laba"),
+        ("Wet Bubble", "Gelembung Basah")
+    ]
+    ranked_factors = sorted(
+        (
+            (
+                int(categories.get(key, 0) or 0),
+                float(category_percentages.get(key, 0) or 0),
+                translated_name
+            )
+            for key, translated_name in rejection_factors
+        ),
+        key=lambda factor: factor[0],
+        reverse=True
+    )
+    quality_rate = float(stats.get("keberhasilan_rate", 0) or 0)
+    saleable_count = int(stats.get("sehat", 0) or 0) + int(stats.get("bb_tidak_cacat", 0) or 0)
+    if ranked_factors and ranked_factors[0][0] > 0:
+        factor_1 = f"{ranked_factors[0][2]} ({ranked_factors[0][1]:.1f}%)"
+        factor_2 = f"{ranked_factors[1][2]} ({ranked_factors[1][1]:.1f}%)"
+        rejection_note = f"Faktor penolakan tertinggi disebabkan oleh {factor_1} dan {factor_2}."
+    else:
+        rejection_note = "Faktor penolakan belum tercatat."
+    summary["A13"] = (
+        f"Catatan Kualitas: Tingkat lolos jual sebesar {quality_rate:.1f}% "
+        f"({saleable_count} butir). {rejection_note}"
+    )
+    summary.merge_cells("A13:D13")
+    summary["A13"].font = Font(italic=True)
+    summary["A13"].alignment = Alignment(wrap_text=True, vertical="top")
 
-    # ── Baris 4: kosong sebagai spacer ───────────────────────────────────────
-    ws.row_dimensions[4].height = 8
+    summary["A15"] = "2. RINCIAN HASIL SORTIR HARIAN"
+    summary["A15"].font = Font(bold=True)
+    daily_headers = [
+        "Tanggal",
+        "Sehat (Kotak 1)",
+        "BB Tidak Cacat",
+        "BB Cacat",
+        "Tidak Layak",
+        "Total Harian"
+    ]
+    for column, header in enumerate(daily_headers, start=1):
+        apply_table_cell(summary.cell(row=16, column=column, value=header), is_header=True)
 
-    # ── Baris 5: Header kolom ────────────────────────────────────────────────
-    for col_idx, h in enumerate(EXPORT_HEADERS, start=1):
-        c = ws.cell(row=5, column=col_idx, value=h)
-        c.font      = font(bold=True, color=CLR_HEADER_FG, size=11)
-        c.fill      = fill(CLR_HEADER_BG)
-        c.alignment = align(h="center")
-        c.border    = border_header
-    ws.row_dimensions[5].height = 24
-    ws.freeze_panes = "A6"  # freeze sampai baris header
+    daily_rows = days or [{
+        "tanggal_fmt": "Tidak ada data",
+        "sehat": 0,
+        "bb_tidak_cacat": 0,
+        "bb_cacat": 0,
+        "tidak_layak": 0
+    }]
+    first_daily_row = 17
+    for row_number, day in enumerate(daily_rows, start=first_daily_row):
+        date_value = day.get("tanggal_fmt") or format_date(day.get("tanggal"))
+        row_values = (
+            date_value,
+            int(day.get("sehat", 0) or 0),
+            int(day.get("bb_tidak_cacat", 0) or 0),
+            int(day.get("bb_cacat", 0) or 0),
+            int(day.get("tidak_layak", 0) or 0),
+            f"=SUM(B{row_number}:E{row_number})"
+        )
+        for column, value in enumerate(row_values, start=1):
+            cell = summary.cell(row=row_number, column=column, value=value)
+            apply_table_cell(cell)
+            if column > 1:
+                cell.number_format = '#,##0'
 
-    # ── Baris data ───────────────────────────────────────────────────────────
-    grade_color_map = {
-        "healthy":     CLR_SEHAT,
-        "sehat":       CLR_SEHAT,
-        "bb - tidak":  CLR_BB_SAFE,
-        "tidak cacat": CLR_BB_SAFE,
-        "bb_tidak":    CLR_BB_SAFE,
-        "bb - cacat":  CLR_BB_DEF,
-        "bb_cacat":    CLR_BB_DEF,
-        "cacat":       CLR_BB_DEF,
-        "tidak layak": CLR_REJECT,
-        "dry bubble":  CLR_REJECT,
-        "wet bubble":  CLR_REJECT,
-        "cobweb":      CLR_REJECT,
+    total_row = first_daily_row + len(daily_rows)
+    daily_total_values = ["TOTAL"]
+    for column in range(2, 7):
+        letter = get_column_letter(column)
+        daily_total_values.append(f"=SUM({letter}{first_daily_row}:{letter}{total_row - 1})")
+    for column, value in enumerate(daily_total_values, start=1):
+        cell = summary.cell(row=total_row, column=column, value=value)
+        apply_table_cell(cell, is_total=True)
+        if column > 1:
+            cell.number_format = '#,##0'
+
+    log_headers = [
+        "No",
+        "ID Inspeksi",
+        "Tanggal",
+        "Sesi",
+        "Kategori Penyakit (AI)",
+        "Jumlah (Butir)",
+        "Tujuan Sortir"
+    ]
+    for column, header in enumerate(log_headers, start=1):
+        apply_table_cell(log.cell(row=1, column=column, value=header), is_header=True)
+    log.freeze_panes = "A2"
+
+    disease_names = {
+        "Healthy": "Sehat",
+        "Bacterial Blotch Tidak Cacat": "BB Tidak Cacat",
+        "Bacterial Blotch Cacat": "BB Cacat",
+        "Dry Bubble": "Gelembung Kering",
+        "Cobweb Disease": "Penyakit Jaring Laba-laba",
+        "Wet Bubble": "Gelembung Basah"
     }
-
-    for i, item in enumerate(raw_data or [], start=1):
-        row_num = 5 + i
-        row_data = _export_row(i, item)
-        grade_lower = row_data[4].lower()
-        row_bg = CLR_ROW_ODD if i % 2 == 1 else CLR_ROW_EVEN
-
-        for key, color in grade_color_map.items():
-            if key in grade_lower:
-                row_bg = color
-                break
-
-        h_aligns = ["center", "center", "center", "center", "left", "center", "left"]
-        for col_idx, val in enumerate(row_data, start=1):
-            c = ws.cell(row=row_num, column=col_idx, value=val)
-            c.fill      = fill(row_bg)
-            c.font      = font(size=10)
-            c.alignment = align(h=h_aligns[col_idx - 1])
-            c.border    = border_cell
-        ws.row_dimensions[row_num].height = 20
-
-    # ── Spacer sebelum ringkasan ──────────────────────────────────────────────
-    spacer_row = 5 + total_records + 1
-    ws.row_dimensions[spacer_row].height = 10
-
-    # ── Blok Ringkasan ────────────────────────────────────────────────────────
-    if raw_data:
-        def jumlah_kategori(*names):
-            return sum(int(r.get('jumlah', 0) or 0) for r in raw_data if r.get('kategori') in names)
-
-        total     = total_jamur
-        sehat     = jumlah_kategori('Healthy')
-        bb_tidak  = jumlah_kategori('Bacterial Blotch Tidak Cacat')
-        bb_cacat  = jumlah_kategori('Bacterial Blotch Cacat')
-        reject    = jumlah_kategori('Dry Bubble', 'Cobweb Disease', 'Wet Bubble')
-
-        summ_start = spacer_row + 1
-
-        # Header ringkasan
-        ws.merge_cells(start_row=summ_start, start_column=1, end_row=summ_start, end_column=NUM_COLS)
-        c = ws.cell(row=summ_start, column=1, value="📊  RINGKASAN HASIL GRADING")
-        c.font      = font(bold=True, color=CLR_TITLE_FG, size=12)
-        c.fill      = fill(CLR_HEADER_BG)
-        c.alignment = align(h="center")
-        ws.row_dimensions[summ_start].height = 24
-
-        # Sub-header ringkasan
-        summ_cols_header = ["Kategori", "Jumlah (unit)", "Persentase (%)", "Destinasi Sortir", "Keterangan"]
-        # Kolom A (No) sempit, jadi "Kategori" digabung A:B dan "Keterangan" F:G
-        summ_columns = [1, 3, 4, 5, 6]
-        ws.merge_cells(start_row=summ_start + 1, start_column=1, end_row=summ_start + 1, end_column=2)
-        ws.merge_cells(start_row=summ_start + 1, start_column=6, end_row=summ_start + 1, end_column=7)
-        for col_idx, h in zip(summ_columns, summ_cols_header):
-            c = ws.cell(row=summ_start + 1, column=col_idx, value=h)
-            c.font      = font(bold=True, color=CLR_HEADER_FG, size=10)
-            c.fill      = fill(CLR_SUB_BG)
-            c.alignment = align(h="center")
-            c.border    = border_header
-        ws.row_dimensions[summ_start + 1].height = 20
-
-        def pct(n): return f"{round(n / total * 100, 1)}%" if total > 0 else "0%"
-
-        summ_rows = [
-            ("Jamur Sehat",          sehat,    pct(sehat),    "Kotak 1 · Sehat",           "Layak konsumsi premium",    CLR_SEHAT),
-            ("BB - Tidak Cacat",     bb_tidak, pct(bb_tidak), "Kotak 2 · BB Tidak Cacat",  "Layak konsumsi biasa",      CLR_BB_SAFE),
-            ("BB - Cacat",           bb_cacat, pct(bb_cacat), "Kotak 3 · BB Cacat",        "Perlu penanganan khusus",   CLR_BB_DEF),
-            ("Tidak Layak Konsumsi", reject,   pct(reject),   "Kotak 4 · Reject",          "Dibuang / tidak dipakai",   CLR_REJECT),
-            ("TOTAL",                total,    "100%",        "—",                          "—",                         CLR_SUMM_BG),
+    sorting_targets = {
+        "Healthy": "Kotak 1 : Sehat",
+        "Bacterial Blotch Tidak Cacat": "Kotak 2 : BB Tidak Cacat",
+        "Bacterial Blotch Cacat": "Kotak 3 : BB Cacat",
+        "Dry Bubble": "Kotak 4 : Tidak Layak",
+        "Cobweb Disease": "Kotak 4 : Tidak Layak",
+        "Wet Bubble": "Kotak 4 : Tidak Layak"
+    }
+    for number, item in enumerate(raw_data or [], start=1):
+        session = item.get("sesi") or {}
+        category = str(item.get("kategori") or "-")
+        row_values = [
+            number,
+            str(item.get("full_id") or item.get("id") or ""),
+            format_date(session.get("tanggal")),
+            f"Sesi #{session.get('nomor_sesi')}" if session.get("nomor_sesi") else "-",
+            disease_names.get(category, category),
+            int(item.get("jumlah", 0) or 0),
+            sorting_targets.get(category, "-")
         ]
+        for column, value in enumerate(row_values, start=1):
+            cell = log.cell(row=number + 1, column=column, value=value)
+            apply_table_cell(cell)
+            if column in (1, 6):
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            if column == 6:
+                cell.number_format = '#,##0'
+    log.auto_filter.ref = f"A1:G{max(1, len(raw_data or []) + 1)}"
 
-        for r_idx, (kat, jml, persen, dest, ket, bg) in enumerate(summ_rows, start=summ_start + 2):
-            is_total = r_idx == summ_start + 2 + len(summ_rows) - 1
-            row_vals = [kat, jml, persen, dest, ket]
-            ws.merge_cells(start_row=r_idx, start_column=1, end_row=r_idx, end_column=2)
-            ws.merge_cells(start_row=r_idx, start_column=6, end_row=r_idx, end_column=7)
-            for col_idx, val in zip(summ_columns, row_vals):
-                c = ws.cell(row=r_idx, column=col_idx, value=val)
-                c.fill      = fill(bg)
-                c.font      = font(bold=is_total, color=CLR_SUMM_LABEL, size=10)
-                c.alignment = align(h="center" if col_idx != 1 else "left")
-                c.border    = border_cell
-            ws.row_dimensions[r_idx].height = 20
+    for sheet in (summary, log):
+        autofit_columns(sheet)
 
-    # ── Simpan ke buffer ──────────────────────────────────────────────────────
+    wb.calculation.fullCalcOnLoad = True
+    wb.calculation.forceFullCalc = True
     output = io.BytesIO()
     wb.save(output)
     output.seek(0)
 
-    filename = f"Grading_Jamur_{now_wib.strftime('%Y%m%d_%H%M')}.xlsx"
+    filename = f"Laporan_Rekapitulasi_Jamur_{now_wib.strftime('%Y%m%d_%H%M')}.xlsx"
     return Response(
         output.read(),
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
