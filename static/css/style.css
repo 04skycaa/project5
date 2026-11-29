@@ -844,6 +844,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  min-height: 50px;
+  margin-bottom: 8px;
 }
 
 .header-greeting h1 {
@@ -863,7 +865,9 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
+  margin-left: auto;
 }
 
 /* Tactile Pill Buttons */
@@ -956,6 +960,119 @@ body {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 12px;
+}
+
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  height: min(680px, calc(100vh - 150px));
+  min-height: 480px;
+}
+
+.dashboard-stats {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(5, minmax(84px, 1fr));
+  gap: 12px;
+  min-height: 0;
+}
+
+.dashboard-stats .stat-card {
+  min-height: 84px;
+  height: 100%;
+  padding: 8px 8px;
+}
+
+.dashboard-stats .stat-card-header {
+  gap: 7px;
+}
+
+.dashboard-stats .stat-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.dashboard-stats .stat-info-title {
+  font-size: 0.62rem;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+.dashboard-stats .stat-value {
+  font-size: 1.05rem;
+  line-height: 1.05;
+  margin-top: 2px;
+}
+
+.dashboard-stats .stat-footer {
+  gap: 4px;
+  align-items: flex-start;
+  margin-top: -4px;
+}
+
+.dashboard-stats .stat-trend {
+  font-size: 0.55rem;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+.dashboard-stats .stat-sparkline {
+  width: 46px;
+  height: 24px;
+  margin-top: -8px;
+  align-self: flex-start;
+}
+
+.dashboard-main {
+  display: grid;
+  grid-template-rows: 196px minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dashboard-trend,
+.analytics-grid.dashboard-trend {
+  display: block;
+  grid-template-columns: 1fr;
+}
+
+.dashboard-trend .chart-wrapper {
+  height: 145px;
+}
+
+.bottom-grid.dashboard-bottom {
+  display: grid;
+  grid-template-columns: 0.82fr 1.55fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.distribution-card,
+.dashboard-bottom .recent-table-card {
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.distribution-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 260px;
+}
+
+.distribution-card .donut-legend-grid.compact-legend {
+  gap: 8px;
+}
+
+.distribution-layout .donut-inner-relative {
+  width: 128px;
+  height: 128px;
 }
 
 .stat-card {
@@ -1350,6 +1467,42 @@ body {
   padding: 10px 14px;
 }
 
+.table-scroll-container {
+  max-height: 260px;
+  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.75) transparent;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+
+.table-scroll-container.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.table-scroll-container::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.table-scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.table-scroll-container::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.65);
+  border-radius: 999px;
+}
+
+.table-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.82);
+}
+
 .table-header-link,
 .see-all-link {
   font-size: 0.74rem;
@@ -1378,6 +1531,7 @@ body {
 /* Inset Grouped Table Rows with Tactile Pill Depth */
 .ios-table.compact-table {
   width: 100%;
+  min-width: 760px;
   border-collapse: separate;
   border-spacing: 0 4px;
   margin-top: 4px;
@@ -1868,11 +2022,13 @@ body {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+    min-height: 0;
+    margin-bottom: 6px;
   }
 
   .header-actions {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-end;
     flex-wrap: wrap;
     gap: 8px;
   }
@@ -1880,6 +2036,30 @@ body {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
+  }
+
+  .dashboard-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: none;
+  }
+
+  .dashboard-main {
+    grid-template-rows: auto auto;
+  }
+
+  .bottom-grid.dashboard-bottom {
+    grid-template-columns: 1fr;
+  }
+
+  .distribution-layout {
+    height: auto;
+    min-height: 260px;
   }
 
   .stat-card {

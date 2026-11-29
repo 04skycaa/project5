@@ -1063,6 +1063,32 @@
     box-shadow: 0 4px 14px rgba(45, 106, 79, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.35);
   }
 
+  /* Kalender kustom (pengganti popup bawaan browser) */
+  .riwayat-table-col .riwayat-filter-bar { overflow: visible; z-index: 200; }
+  .rwcal { position: relative; display: inline-block; }
+  button.date-picker-glass { font-family: inherit; font-weight: 700; min-width: 148px; }
+  .rwcal-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 300; width: 276px; padding: 14px; border-radius: 20px; background: linear-gradient(145deg, rgba(255, 255, 255, 0.98) 0%, rgba(252, 245, 235, 0.97) 100%); border: 1.2px solid #FFFFFF; box-shadow: 0 18px 40px -6px rgba(140, 100, 60, 0.24), 0 4px 12px rgba(140, 100, 60, 0.08), inset 0 1.5px 1.5px #FFFFFF; animation: rwcalIn 0.2s ease; }
+  .rwcal-pop[hidden] { display: none; }
+  @keyframes rwcalIn { from { opacity: 0; transform: translateY(-6px) scale(0.97); } to { opacity: 1; transform: none; } }
+  .rwcal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .rwcal-title { font-size: 13px; font-weight: 800; color: #2C1E12; letter-spacing: -0.02em; }
+  .rwcal-nav { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(214, 195, 177, 0.6); background: #FFFFFF; color: #2D6A4F; font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer; transition: all 0.18s ease; }
+  .rwcal-nav:hover { background: #2D6A4F; border-color: #2D6A4F; color: #FFFFFF; }
+  .rwcal-week, .rwcal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .rwcal-week span { text-align: center; font-size: 10px; font-weight: 800; color: #A08872; text-transform: uppercase; padding: 4px 0; }
+  .rwcal-day { position: relative; height: 32px; border: 1px solid transparent; border-radius: 10px; background: transparent; font-family: inherit; font-size: 12px; font-weight: 700; color: #1E293B; cursor: pointer; transition: background 0.15s ease; }
+  .rwcal-day:hover { background: rgba(235, 207, 177, 0.45); }
+  .rwcal-day.other { color: #C3B5A8; }
+  .rwcal-day.today { border-color: #2D6A4F; color: #1B4332; }
+  .rwcal-day.has-data::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #34C759; }
+  .rwcal-day.selected { background: linear-gradient(135deg, #2D6A4F 0%, #1B4332 100%); border-color: transparent; color: #FFFFFF; box-shadow: 0 4px 12px rgba(45, 106, 79, 0.32); }
+  .rwcal-day.selected::after { background: #FFFFFF; }
+  .rwcal-pop button:focus-visible { outline: 2px solid #2D6A4F; outline-offset: 1px; }
+  .rwcal-foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(214, 195, 177, 0.5); }
+  .rwcal-action { border: none; border-radius: 9999px; padding: 6px 14px; font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; background: rgba(235, 207, 177, 0.40); color: #5C4735; }
+  .rwcal-action.primary { background: rgba(45, 106, 79, 0.14); color: #1B4332; }
+  button.date-picker-glass.has-value { border-color: rgba(45, 106, 79, 0.45); background: linear-gradient(135deg, rgba(45, 106, 79, 0.14) 0%, rgba(45, 106, 79, 0.05) 100%); color: #1B4332; }
+
   /* "Tidak ada hasil" state */
   .no-results-hint {
     text-align: center;
@@ -1194,17 +1220,34 @@
           </div>
         </div>
 
-        <!-- Date Picker (selalu tampil di samping dropdown) -->
-        <label class="date-picker-glass" id="datePickerWrap" title="Pilih tanggal spesifik">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-            style="color:#64748B;flex-shrink:0;">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
-          <input type="date" id="datePickerInput" class="date-input-glass" onchange="onDatePick(this.value)">
-        </label>
+        <!-- Date Picker (kalender kustom) -->
+        <div class="rwcal" id="rwCal">
+          <button type="button" class="date-picker-glass" id="datePickerWrap" title="Pilih tanggal spesifik"
+            aria-haspopup="dialog" aria-expanded="false">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              style="color:#2D6A4F;flex-shrink:0;">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span id="rwCalLabel">Pilih tanggal</span>
+          </button>
+          <input type="hidden" id="datePickerInput" value="">
+          <div class="rwcal-pop" id="rwCalPop" role="dialog" aria-label="Pilih tanggal" hidden>
+            <div class="rwcal-head">
+              <button type="button" class="rwcal-nav" data-step="-1" aria-label="Bulan sebelumnya">‹</button>
+              <span class="rwcal-title" id="rwCalTitle" aria-live="polite"></span>
+              <button type="button" class="rwcal-nav" data-step="1" aria-label="Bulan berikutnya">›</button>
+            </div>
+            <div class="rwcal-week"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
+            <div class="rwcal-grid" id="rwCalGrid"></div>
+            <div class="rwcal-foot">
+              <button type="button" class="rwcal-action" data-action="clear">Hapus</button>
+              <button type="button" class="rwcal-action primary" data-action="today">Hari Ini</button>
+            </div>
+          </div>
+        </div>
 
         <!-- Clear All Filters -->
         <button class="btn-clear-filter" onclick="clearAllFilters()" title="Reset semua filter">×</button>
@@ -1601,6 +1644,7 @@
     let _quickFilter = 'semua'; // 'semua' | 'today' | '7days' | 'bulan'
 
     function applyFilters() {
+      if (window.rwCalSync) window.rwCalSync();
       const dayCards = document.querySelectorAll('.day-group-card');
       const today = new Date().toISOString().slice(0, 10);
       let visible = 0;
@@ -1962,6 +2006,112 @@
     window.openSessionModal = openSessionModal;
     window.closeSessionModal = closeSessionModal;
     window.closeSessionModalDirect = closeSessionModalDirect;
+  })();
+</script>
+<script>
+  // Kalender kustom: nilai tetap disimpan di #datePickerInput (YYYY-MM-DD)
+  (function () {
+    const root = document.getElementById('rwCal');
+    if (!root) return;
+    const trigger = document.getElementById('datePickerWrap');
+    const input = document.getElementById('datePickerInput');
+    const pop = document.getElementById('rwCalPop');
+    const grid = document.getElementById('rwCalGrid');
+    const title = document.getElementById('rwCalTitle');
+    const label = document.getElementById('rwCalLabel');
+    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const pad = n => String(n).padStart(2, '0');
+    const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    let view = new Date();
+
+    function render() {
+      const dataDays = new Set(Array.from(document.querySelectorAll('.day-group-card'), c => c.dataset.rawDate));
+      const todayKey = toKey(new Date());
+      const year = view.getFullYear();
+      const month = view.getMonth();
+      const offset = new Date(year, month, 1).getDay();
+      title.textContent = `${months[month]} ${year}`;
+      grid.innerHTML = '';
+      for (let i = 0; i < 42; i++) {
+        const date = new Date(year, month, 1 - offset + i);
+        const key = toKey(date);
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'rwcal-day';
+        cell.textContent = date.getDate();
+        cell.dataset.date = key;
+        cell.setAttribute('aria-label', `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}${dataDays.has(key) ? ', ada data' : ''}`);
+        cell.classList.toggle('other', date.getMonth() !== month);
+        cell.classList.toggle('today', key === todayKey);
+        cell.classList.toggle('selected', key === input.value);
+        cell.classList.toggle('has-data', dataDays.has(key));
+        grid.appendChild(cell);
+      }
+    }
+
+    function setOpen(open) {
+      if (open) {
+        const [y, m] = input.value ? input.value.split('-').map(Number) : [new Date().getFullYear(), new Date().getMonth() + 1];
+        view = new Date(y, m - 1, 1);
+        render();
+      }
+      pop.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) {
+        // Rata kanan jika popup melewati tepi layar
+        pop.style.left = '0';
+        pop.style.right = 'auto';
+        if (pop.getBoundingClientRect().right > window.innerWidth - 8) {
+          pop.style.left = 'auto';
+          pop.style.right = '0';
+        }
+      }
+    }
+
+    function sync() {
+      if (!input.value) {
+        label.textContent = 'Pilih tanggal';
+        return;
+      }
+      const [y, m, d] = input.value.split('-').map(Number);
+      label.textContent = `${d} ${months[m - 1]} ${y}`;
+    }
+
+    function pick(value) {
+      input.value = value;
+      setOpen(false);
+      window.onDatePick(value);
+      sync();
+    }
+
+    trigger.addEventListener('click', () => setOpen(pop.hidden));
+    pop.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.step) {
+        view = new Date(view.getFullYear(), view.getMonth() + Number(btn.dataset.step), 1);
+        render();
+      } else if (btn.dataset.date) {
+        pick(btn.dataset.date);
+      } else if (btn.dataset.action) {
+        pick(btn.dataset.action === 'today' ? toKey(new Date()) : '');
+      }
+    });
+
+    window.rwCalSync = sync;
+    window._rwCalClose = () => setOpen(false);
+    if (!window._rwCalBound) {
+      window._rwCalBound = true;
+      // Fase capture agar tetap tertutup walau tombol lain menghentikan propagasi
+      document.addEventListener('click', (e) => {
+        const current = document.getElementById('rwCal');
+        if (current && !e.composedPath().includes(current)) window._rwCalClose();
+      }, true);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('rwCal')) window._rwCalClose();
+      });
+    }
+    sync();
   })();
 </script>
 {% endblock %}
